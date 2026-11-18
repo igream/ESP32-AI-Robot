@@ -33,6 +33,20 @@ from builder_documento_base import (cargar_plantilla_base, agregar_titulo_seccio
                                     insertar_imagen, crear_tabla, agregar_referencias_ieee, exportar_pdf_word)
 from generador_graficos_base import configurar_estilo_uaemex, guardar_grafico  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import formato_word as fw  # noqa: E402
+
+URL_REPO = "https://github.com/igream/ESP32-AI-Robot"
+URL_EI = "https://studio.edgeimpulse.com/public/1159326/live"
+URL_VIDEO = "https://youtu.be/QeFMkpeuYXY"
+URL_EMBED = "https://www.youtube.com/embed/QeFMkpeuYXY?feature=oembed"
+
+
+def agregar_titulo_seccion(doc, texto, nivel=1):
+    """Título con el estilo real de Word (Título 1/2): sale en el panel de navegación y en el índice."""
+    return fw.titulo(doc, texto, nivel)
+
+
 _crear_tabla = crear_tabla
 
 
@@ -52,11 +66,12 @@ SALIDA = RAIZ / "docs" / "Tarea2"
 IMG = SALIDA / "img"
 OBJS = ["vasorojo", "jarraroja", "laptop"]
 CUERPO = 9.5
+NOMBRE_SALIDA = "REPORTE_Tarea5.docx"          # --salida=OTRO.docx si el archivo está abierto en Word
 
 # Datos de la portada que dependen del curso de Robótica (completar antes de entregar)
 DOCENTE = "DR. EN C.I.E. JAIME GARCÍA GARCÍA"
 GRUPO = "O1"
-FECHA = "Toluca, Estado de México, 10 de noviembre de 2026"
+FECHA = "Toluca, Estado de México, 17 de noviembre de 2026"
 
 
 def wilson(k, n, z=1.96):
@@ -180,8 +195,9 @@ def figura_montaje():
     """Tres fotos reales: montaje físico, página de captura y página de pruebas."""
     nombres = ["T2 Area de trabajo física.jpeg", "T2 Interfaz recoleccion datos.jpeg", "T2 Interfaz testing.jpeg"]
     configurar_estilo_uaemex(font_size=8.0)
-    fig = plt.figure(figsize=(8, 3.4))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.9, 0.62, 0.62], wspace=0.04)
+    # capturas del celular grandes (altura completa) y la foto del montaje centrada a la izquierda
+    fig = plt.figure(figsize=(8, 4.2))
+    gs = fig.add_gridspec(1, 3, width_ratios=[4.04, 1.98, 1.98], wspace=0.03)
     for i, n in enumerate(nombres):
         ax = fig.add_subplot(gs[i])
         ax.imshow(mi.imread(str(IMG / n)))
@@ -190,6 +206,34 @@ def figura_montaje():
     ruta = IMG / "fig_montaje.png"
     guardar_grafico(fig, str(ruta), dpi=300)
     return ruta
+
+
+def miniatura_con_play():
+    from PIL import Image, ImageDraw
+    im = Image.open(IMG / "video_miniatura_t5.jpg").convert("RGB")
+    d = ImageDraw.Draw(im, "RGBA")
+    cx, cy, r = im.width // 2, im.height // 2, 70
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(0, 0, 0, 170))
+    d.polygon([(cx - 21, cy - 36), (cx - 21, cy + 36), (cx + 39, cy)], fill=(255, 255, 255, 255))
+    ruta = IMG / "video_miniatura_t5_play.png"
+    im.save(ruta)
+    return ruta
+
+
+def referencias(doc, refs):
+    """Referencias IEEE con enlaces clicables y *cursiva* en el título de la obra (la numeración conserva la del enunciado)."""
+    fw.titulo(doc, "5. REFERENCIAS", 1)
+    for num, texto, url, acceso in refs:
+        p = doc.add_paragraph()
+        p.alignment = 3
+        p.paragraph_format.space_after = fw.Pt(1.5)
+        p.paragraph_format.line_spacing = 1.0
+        fw._fmt_run(p.add_run(f"[{num}] "), 8.0, negrita=True)
+        for j, trozo in enumerate(texto.split("*")):
+            if trozo:
+                fw._fmt_run(p.add_run(trozo), 8.0, cursiva=(j % 2 == 1))
+        fw.hipervinculo(p, url, url, tam=8.0)
+        fw._fmt_run(p.add_run(f". {acceso}." if acceso else "."), 8.0)
 
 
 # ------------------------------------------------------------------ documento
@@ -239,9 +283,32 @@ def construir():
     f1 = figura_muestras()
     f2 = figura_matrices_entrenamiento()
     f3 = figura_pruebas(nuevas)
+    f_play = miniatura_con_play()
 
     doc = cargar_plantilla_base()
     portada(doc)
+
+    # ---------------- Índice, enlaces y video
+    fw.indice(doc)
+    fw.parrafo(doc, "**ENLACES DEL PROYECTO**", espacio_antes=6, alineacion=0)
+    t = doc.add_table(rows=3, cols=2)
+    t.style = "Table Grid" if "Table Grid" in [x.name for x in doc.styles] else None
+    t.autofit = False
+    for fila, (etq, url) in zip(t.rows, [("Repositorio en GitHub (código, datos y reportes)", URL_REPO),
+                                         ("Proyecto público de Edge Impulse", URL_EI),
+                                         ("Video del sistema autónomo (YouTube)", URL_VIDEO)]):
+        fila.cells[0].width, fila.cells[1].width = fw.Inches(2.6), fw.Inches(3.5)
+        fw.agregar_texto(fila.cells[0].paragraphs[0], f"**{etq}**", 9)
+        fw.hipervinculo(fila.cells[1].paragraphs[0], url, url, tam=9)
+        for c in fila.cells:
+            c.paragraphs[0].paragraph_format.space_before = c.paragraphs[0].paragraph_format.space_after = fw.Pt(2)
+    fw.parrafo(doc, "", espacio_antes=1)
+    fw.video_en_linea(doc, URL_VIDEO, URL_EMBED, f_play, ancho_pulgadas=2.9,
+                      descripcion="Video del detector funcionando de forma autónoma con power bank")
+    cap = doc.add_paragraph()
+    cap.alignment = 1
+    fw.agregar_texto(cap, "**Video 1.** Detector funcionando de forma autónoma (power bank, sin computadora). Se reproduce desde Word o desde el enlace: ", 8)
+    fw.hipervinculo(cap, URL_VIDEO, URL_VIDEO, tam=8)
 
     # ---------------- 1. Introducción
     agregar_titulo_seccion(doc, "1. INTRODUCCIÓN")
@@ -274,7 +341,7 @@ def construir():
                     pie_figura="Figura 2. Montaje físico (cámara a 10 cm, fondo blanco), página de captura en el celular y página de las 45 pruebas.")
 
     agregar_titulo_seccion(doc, "2.2 Etiquetado y entrenamiento en Edge Impulse", nivel=2)
-    P(doc, "Las imágenes se subieron con la CLI de Edge Impulse al proyecto público [enlace en la sección 5] y se etiquetaron con **un cuadro "
+    P(doc, "Las imágenes se subieron con la CLI de Edge Impulse al proyecto público (enlace en la tabla de enlaces de la portada) y se etiquetaron con **un cuadro "
            "ajustado por imagen** (el de la jarra incluye la oreja). El impulse recorta al centro y reduce a **96×96 px**, usa el bloque **FOMO "
            "MobileNetV2 0.35** y se entrenó con tasa de aprendizaje 0.001, aumento de datos y cuantización int8. Se usó **RGB** y no escala de grises "
            "(justificación en la sección 4). El proceso fue iterativo (Tabla 2): con el dataset inicial la laptop se confundía con el fondo (F1 de 0.67); subir los "
@@ -302,7 +369,8 @@ def construir():
            "pantalla OLED** (extra opcional) porque el ESP32 sirve su propia página web: el celular se conecta a su red WiFi (`ESP32Det_Fer`) y muestra "
            "la foto del cuadro, la clase, la probabilidad, el gesto en curso, el contador y el registro de detecciones. Esa pantalla es más grande y "
            "legible que una OLED de 0.96\", no ocupa los pines I2C (GPIO14 y GPIO15 ya mueven los motores en este robot) y funciona sin computadora. "
-           "**[Pendiente: describir la prueba autónoma con power bank y anexar fotos o video.]**")
+           "**Prueba autónoma:** el robot se alimentó solo con un power bank, sin computadora conectada, y el celular se unió a su red para ver la "
+           "página con la clase y la probabilidad; el Video 1 (portada y referencia [12]) la muestra.")
 
     agregar_titulo_seccion(doc, "2.4 Pruebas", nivel=2)
     P(doc, "Con el robot conectado por USB, un script lee las líneas seriales y se hicieron **45 pruebas**: por objeto, 10 en la posición del "
@@ -369,38 +437,47 @@ def construir():
            "posición del entrenamiento. Su límite es la generalización: falla con cambios fuertes de distancia, fondo y luz, y distingue vaso de jarra "
            "solo gracias a un marcador. Para mejorarlo harían falta más fotos con esas variaciones, una evaluación con más pruebas y la comparación "
            "RGB contra grises.", espacio_antes=2)
-    P(doc, "**Enlaces.** Repositorio: https://github.com/igream/ESP32-AI-Robot · Proyecto de Edge Impulse: "
-           "https://studio.edgeimpulse.com/public/1159326/live")
+    p = fw.parrafo(doc, "**Enlaces y evidencias.** Repositorio (código, datos y reportes): ", espacio_antes=2, alineacion=0)
+    fw.hipervinculo(p, URL_REPO, URL_REPO)
+    fw.agregar_texto(p, " · Proyecto de Edge Impulse: ")
+    fw.hipervinculo(p, URL_EI, URL_EI)
+    fw.agregar_texto(p, " · Video: ")
+    fw.hipervinculo(p, URL_VIDEO, URL_VIDEO)
+    fw.agregar_texto(p, ".")
 
-    agregar_referencias_ieee(doc, [
-        "The Professor Garcia, \u201cEntrenando IA desde cero para reconocer objetos nuevos con ESP32-CAM, Edge Impulse, Arduino,\u201d YouTube, "
-        "11 dic. 2024. [Online]. Available: https://www.youtube.com/watch?v=9uhKfEK73nA. Accessed: Nov. 8, 2026.",
-        "Edge Impulse, \u201cAnnouncing Official Support for the Espressif ESP-EYE (ESP32),\u201d 27 abr. 2022. [Online]. Available: "
-        "https://www.edgeimpulse.com/blog/announcing-official-support-for-the-espressif-esp-eye-esp32/. Accessed: Nov. 8, 2026.",
-        "Edge Impulse, \u201cAdd Sight to Your ESP32,\u201d 8 sep. 2021. [Online]. Available: https://www.edgeimpulse.com/blog/add-sight-to-your-esp32/. Accessed: Nov. 8, 2026.",
-        "R. Kallimani, K. Pai, P. Raghuwanshi, S. Iyer and O. L. A. L\u00f3pez, \u201cTinyML: Tools, applications, challenges, and future research "
-        "directions,\u201d Multimedia Tools and Applications, vol. 83, no. 10, pp. 29015\u201329045, 2024 (publicado en l\u00ednea sep. 2023), "
-        "doi: 10.1007/s11042-023-16740-9. [Online]. Available: https://doi.org/10.1007/s11042-023-16740-9",
-        "P. P. Ray, \u201cA review on TinyML: State-of-the-art and prospects,\u201d J. King Saud Univ. \u2013 Comput. Inf. Sci., vol. 34, no. 4, "
-        "pp. 1595\u20131623, abr. 2022, doi: 10.1016/j.jksuci.2021.11.019. [Online]. Available: https://doi.org/10.1016/j.jksuci.2021.11.019",
+    referencias(doc, [
+        (1, "The Professor Garcia, \u201cEntrenando IA desde cero para reconocer objetos nuevos con ESP32-CAM, Edge Impulse, Arduino,\u201d YouTube, 11 dic. 2024. [Online Video]. Available: ",
+         "https://www.youtube.com/watch?v=9uhKfEK73nA", "Accessed: Nov. 8, 2026"),
+        (2, "Edge Impulse, \u201cAnnouncing Official Support for the Espressif ESP-EYE (ESP32),\u201d 27 abr. 2022. [Online]. Available: ",
+         "https://www.edgeimpulse.com/blog/announcing-official-support-for-the-espressif-esp-eye-esp32/", "Accessed: Nov. 8, 2026"),
+        (3, "Edge Impulse, \u201cAdd Sight to Your ESP32,\u201d 8 sep. 2021. [Online]. Available: ",
+         "https://www.edgeimpulse.com/blog/add-sight-to-your-esp32/", "Accessed: Nov. 8, 2026"),
+        (4, "R. Kallimani, K. Pai, P. Raghuwanshi, S. Iyer and O. L. A. L\u00f3pez, \u201cTinyML: Tools, applications, challenges, and future research "
+            "directions,\u201d *Multimedia Tools and Applications*, vol. 83, no. 10, pp. 29015\u201329045, 2024, doi: 10.1007/s11042-023-16740-9. [Online]. Available: ",
+         "https://doi.org/10.1007/s11042-023-16740-9", "Accessed: Nov. 8, 2026"),
+        (5, "P. P. Ray, \u201cA review on TinyML: State-of-the-art and prospects,\u201d *J. King Saud Univ. \u2013 Comput. Inf. Sci.*, vol. 34, no. 4, "
+            "pp. 1595\u20131623, abr. 2022, doi: 10.1016/j.jksuci.2021.11.019. [Online]. Available: ",
+         "https://doi.org/10.1016/j.jksuci.2021.11.019", "Accessed: Nov. 8, 2026"),
+        (11, "N. Badalyan, \u201cFOMO Edge Impulse detecte potato beetle,\u201d Hackster.io, 23 jun. 2022. [Online]. Available: ",
+         "https://www.hackster.io/norik-badalyan/fomo-edge-impulse-detecte-potato-beetle-6ac2a7", "Accessed: Nov. 8, 2026"),
+        (12, "F. Azuara Ibarra, \u201cTarea 5 Detecci\u00f3n de objetos con ESP32-CAM,\u201d YouTube, 2026. [Online Video]. Available: ",
+         URL_VIDEO, "Accessed: Nov. 17, 2026"),
+        (13, "F. Azuara Ibarra, *ESP32-AI-Robot* (c\u00f3digo, datos y reportes de las Tareas 4 y 5), GitHub repository, 2026. [Online]. Available: ",
+         URL_REPO, "Accessed: Nov. 17, 2026"),
     ])
-    # [11] se numera aparte para conservar la numeración del enunciado
-    agregar_parrafo(doc, [("[11] ", True, False, 8.0),
-                          ("N. Badalyan, \u201cFOMO Edge Impulse detecte potato beetle,\u201d Hackster.io, 23 jun. 2022. [Online]. Available: "
-                           "https://www.hackster.io/norik-badalyan/fomo-edge-impulse-detecte-potato-beetle-6ac2a7. Accessed: Nov. 8, 2026.", False, False, 8.0)],
-                    espacio_despues=1.5, interlineado=1.0)
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    import formato_word as fw
     for t in doc.tables:
         fw.tabla_gris(t)
     fw.todo_negro(doc)
-    ruta = SALIDA / "REPORTE_Tarea5.docx"
+    ruta = SALIDA / NOMBRE_SALIDA
     doc.save(str(ruta))
     print("Guardado", ruta)
     return ruta
 
 
 if __name__ == "__main__":
+    for a in sys.argv[1:]:
+        if a.startswith("--salida="):
+            NOMBRE_SALIDA = a.split("=", 1)[1]
     r = construir()
     if "--sin-pdf" not in sys.argv:
-        print("PDF:", exportar_pdf_word(str(r)))
+        print("PDF:", fw.exportar(str(r)))

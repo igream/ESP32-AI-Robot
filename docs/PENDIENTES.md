@@ -55,12 +55,12 @@ Ya tengo: ESP32-CAM (cámara del kit), ESP32-WROOM-32D, chasis, motores, L298N y
 - [x] Firmware de calibración (`firmware/robot_esp32cam/`): WiFi `ESP32Car_Fer`, funciones modulares, corrección por lado y `pwm_max`. Compila con el core ESP32 3.3.12.
 - [x] Endpoint `/move`, secuencia de la tarea, prueba de motores y rampa de PWM mínimo, con etiquetas en el monitor serie.
 - [x] Script de PC para registrar pruebas y calcular estadística (`herramientas/calibrar.py`), probado con datos simulados.
-- [x] Borrador del reporte (ahora en `docs/Tarea1/_borrador/REPORTE.md`; el reporte final es `docs/Tarea1/REPORTE_Tarea4.pdf`).
+- [x] Reporte de la Tarea 4: `docs/Tarea1/REPORTE_Tarea4.pdf` (el borrador anterior y `reporte_pdf.py` se eliminaron el 2026-11-17).
 - [x] Subir el firmware al robot y probarlo con las ruedas en el aire (sentido de motores y PWM mínimo, Parte B).
 - [x] Página `/calibrar` en el robot (captura de mediciones desde el celular, exporta CSV). Subida al robot y probada por Fer (2026-11-06); evoluciona a `/tarea1` (ver `docs/PLAN_IMPLEMENTACION.md`).
 - [x] Calibración de tiempos (E2) y validación de 3 repeticiones (E3) hechas el 2026-11-10 con la página `/tarea1`. Los barridos y la validación por coordenadas de `calibrar.py` no se hicieron.
 - [x] Reporte de la Tarea 4 con tablas, fotos, diagrama, video y PDF (2026-11-10).
-- [ ] Tarea 5: prueba autónoma con power bank (volver a subir `deteccion_ei`) y revisar los PDF finales.
+- [x] Tarea 5: prueba autónoma con power bank grabada (https://youtu.be/QeFMkpeuYXY) y reporte final con formato de la Tarea 4 (2026-11-17).
 
 ## Robot AIoT (opción 8, entrega 19-nov-2026)
 - [ ] Aprobar las decisiones D1–D9 de `docs/PLAN_AIOT.md` y conseguir los objetos (pelota y cono).
